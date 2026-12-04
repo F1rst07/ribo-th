@@ -1279,8 +1279,9 @@ export const DashboardView: React.FC<{
           return;
         }
 
-        // ส่งคำสั่งเริ่มต้นระบบไปยัง Arduino UNO Q
+        // ส่งคำสั่งเริ่มต้นระบบไปยัง Arduino UNO Q พร้อมซิงก์โหมดปัจจุบัน (AUTO/MANUAL)
         await sendCommandToArduino("CMD:INIT");
+        await sendCommandToArduino(`CMD:MODE:${mode.toUpperCase()}`);
 
         // ตรวจสอบและเปิดกล้อง Logitech C270 (รองรับทั้ง Wi-Fi จากบอร์ด และ USB ในเครื่อง)
         appendLog(
@@ -1423,7 +1424,9 @@ export const DashboardView: React.FC<{
       // กดปลดล็อก (Reset)
       setIsLocked(false);
       if (isConnected) {
-        sendCommandToArduino("CMD:ESTOP:RESET");
+        void sendCommandToArduino("CMD:ESTOP:RESET").then(() =>
+          sendCommandToArduino(`CMD:MODE:${mode.toUpperCase()}`)
+        );
       }
       appendLog(
         "SUCCESS",
