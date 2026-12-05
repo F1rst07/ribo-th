@@ -59,9 +59,11 @@ const float REAR_LIMIT_CM = 15.0f;            // หลัง < 15 cm สั่�
 const float REAR_CLEAR_CM = 19.0f;            // หลังพ้นระยะปลอดภัย >= 19 cm
 const float STERN_SPIN_GUARD_CM = 13.0f;      // กันท้ายปัดชนขณะหมุนตัวหลบด้านหน้า
 const float SIDE_GUARD_CM = 14.0f;            // กันเบียดตลิ่งอีกฝั่งขณะเลี้ยวโค้ง
-const float MIN_VALID_DIST_CM = 1.5f;         // กรองสัญญาณรบกวนติดหน้าหัววัด (< 1.5 cm)
+const float MIN_VALID_DIST_CM = 2.0f;         // กรองสัญญาณรบกวนติดหน้าหัววัด (< 2.0 cm)
+const float MAX_VALID_DIST_CM = 150.0f;       // ระยะใช้งานจริงสูงสุด 150 cm (ไกลกว่านี้ถือว่าโล่ง)
 
-const unsigned long US_PING_INTERVAL_MS = 38; // ยิงทีละตัวทุก 38ms (ลดคลื่นสะท้อนค้างในสระปูน)
+const unsigned long US_PING_INTERVAL_MS = 32; // ยิงทีละตัวทุก 32ms (ครบ 6 ตัวใน ~192ms)
+const unsigned long US_REPORT_INTERVAL_MS = 150; // ส่งค่าระยะขึ้นเว็บทุก 150ms (~6.6 Hz)
 const int US_CONFIRM_HITS = 2;                // ยืนยันเจอติดกัน 2 ครั้งกันน้ำกระเซ็นหลอก
 
 // จังหวะเวลาควบคุมมอเตอร์และถนอมรีเลย์ 30A / เกียร์ JGY370
@@ -133,6 +135,15 @@ unsigned long lastUsReportMs = 0;
 int pingOrderIdx = 0;
 
 float usDistCm[US_COUNT] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
+float usHistCm[US_COUNT][3] = {
+  {-1.0f, -1.0f, -1.0f},
+  {-1.0f, -1.0f, -1.0f},
+  {-1.0f, -1.0f, -1.0f},
+  {-1.0f, -1.0f, -1.0f},
+  {-1.0f, -1.0f, -1.0f},
+  {-1.0f, -1.0f, -1.0f}
+};
+int usHistIdx[US_COUNT] = {0, 0, 0, 0, 0, 0};
 int usNearHits[US_COUNT] = {0, 0, 0, 0, 0, 0};
 int usMissStreak[US_COUNT] = {0, 0, 0, 0, 0, 0};
 int usClearHits[US_COUNT] = {2, 2, 2, 2, 2, 2};
@@ -289,6 +300,10 @@ void resetUltrasonicState() {
   pendingTrigger = TRIG_NONE;
   for (int i = 0; i < US_COUNT; i++) {
     usDistCm[i] = -1.0f;
+    usHistCm[i][0] = -1.0f;
+    usHistCm[i][1] = -1.0f;
+    usHistCm[i][2] = -1.0f;
+    usHistIdx[i] = 0;
     usNearHits[i] = 0;
     usMissStreak[i] = 0;
     usClearHits[i] = 2;
@@ -353,15 +368,41 @@ float readUltrasonicCm(int idx) {
   delayMicroseconds(10);
   digitalWrite(trigPin, LOW);
 
-  unsigned long duration = pulseIn(echoPin, HIGH, 6000UL);
+  unsigned long duration = pulseIn(echoPin, HIGH, 9500UL);
   if (duration == 0) {
     return -1.0f;
   }
   float cm = (duration * 0.0343f) / 2.0f;
-  if (cm < MIN_VALID_DIST_CM) {
+  if (cm < MIN_VALID_DIST_CM || cm > MAX_VALID_DIST_CM) {
     return -1.0f;
   }
   return cm;
+}
+
+float filterMedian3(int idx, float rawCm) {
+  usHistCm[idx][usHistIdx[idx]] = rawCm;
+  usHistIdx[idx] = (usHistIdx[idx] + 1) % 3;
+
+  float vals[3];
+  int validCount = 0;
+  for (int i = 0; i < 3; i++) {
+    if (usHistCm[idx][i] >= MIN_VALID_DIST_CM) {
+      vals[validCount++] = usHistCm[idx][i];
+    }
+  }
+  if (validCount == 0) {
+    return -1.0f;
+  }
+  if (validCount == 1) {
+    return (rawCm >= MIN_VALID_DIST_CM) ? rawCm : -1.0f;
+  }
+  if (validCount == 2) {
+    return (rawCm >= MIN_VALID_DIST_CM) ? ((vals[0] + vals[1]) * 0.5f) : vals[0];
+  }
+  float a = vals[0], b = vals[1], c = vals[2];
+  float mn = (a < b) ? ((a < c) ? a : c) : ((b < c) ? b : c);
+  float mx = (a > b) ? ((a > c) ? a : c) : ((b > c) ? b : c);
+  return a + b + c - mn - mx;
 }
 
 void sampleNextUltrasonic(unsigned long now) {
@@ -378,26 +419,26 @@ void sampleNextUltrasonic(unsigned long now) {
   float clr = clearForSensor(idx);
 
   if (rawCm >= MIN_VALID_DIST_CM) {
-    usDistCm[idx] = rawCm;
+    float smoothCm = filterMedian3(idx, rawCm);
+    usDistCm[idx] = (smoothCm >= MIN_VALID_DIST_CM) ? smoothCm : rawCm;
     usMissStreak[idx] = 0;
-    if (rawCm < lim) {
+    if (usDistCm[idx] < lim) {
       if (usNearHits[idx] < 10) usNearHits[idx]++;
       usClearHits[idx] = 0;
     } else {
       usNearHits[idx] = 0;
-      if (rawCm >= clr) {
-        if (usClearHits[idx] < 10) usClearHits[idx] += 2;  // ระยะจริงไกลพ้นแล้ว ยืนยันพ้นทันที
+      if (usDistCm[idx] >= clr) {
+        if (usClearHits[idx] < 10) usClearHits[idx] += 2;
       } else {
         usClearHits[idx] = 0;
       }
     }
   } else {
-    // กรณีไม่ได้รับเสียงสะท้อน (-1): อาจเป็นที่โล่งจริง หรือตลิ่งเอียงสะท้อนคลื่นแฉลบหลุด 1 จังหวะ
     usMissStreak[idx]++;
     if (usNearHits[idx] > 0 && usMissStreak[idx] == 1) {
-      // ให้โอกาสเช็กซ้ำอีก 1 รอบ (คงค่าเดิมไว้ชั่วคราว) เพื่อให้จับตลิ่งเอียงได้ไม่หลุด
-      // แต่ถ้าเป็นน้ำกระเซ็นหลอก รอบถัดไปที่เป็น -1 ซ้ำจะถูกล้างทิ้งด้านล่างทันที
+      // คงค่าเดิมไว้ 1 รอบกรณีตลิ่งเอียงสะท้อนแฉลบ
     } else {
+      filterMedian3(idx, -1.0f);
       usDistCm[idx] = -1.0f;
       usNearHits[idx] = 0;
       if (usClearHits[idx] < 10) usClearHits[idx]++;
@@ -1090,7 +1131,7 @@ void loop() {
     }
     unsigned long now = millis();
     updateAllUltrasonics(now);
-    if (now - lastUsReportMs >= 250) {
+    if (now - lastUsReportMs >= US_REPORT_INTERVAL_MS) {
       lastUsReportMs = now;
       sendUltrasonicReport();
     }

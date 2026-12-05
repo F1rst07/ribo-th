@@ -158,20 +158,25 @@ def _gps_monitor_loop() -> None:
     global _mcu_sock
     leftover = b""
     while True:
-        time.sleep(0.5)
+        time.sleep(0.05)
         with _mcu_lock:
             try:
                 if _mcu_sock is None:
                     _mcu_sock = socket.create_connection(MCU_MONITOR, timeout=1.0)
-                _mcu_sock.settimeout(0.15)
-                try:
-                    chunk = _mcu_sock.recv(512)
-                    if chunk:
-                        print(f"[MCU_RAW] {chunk}", flush=True)
-                except (socket.timeout, TimeoutError):
-                    continue
+                _mcu_sock.settimeout(0.03)
+                chunk = b""
+                while len(chunk) < 4096:
+                    try:
+                        part = _mcu_sock.recv(1024)
+                    except (socket.timeout, TimeoutError):
+                        break
+                    if not part:
+                        if not chunk:
+                            raise ConnectionError("monitor closed")
+                        break
+                    chunk += part
                 if not chunk:
-                    raise ConnectionError("monitor closed")
+                    continue
                 data = leftover + chunk
                 if b"\n" in data:
                     head, leftover = data.rsplit(b"\n", 1)

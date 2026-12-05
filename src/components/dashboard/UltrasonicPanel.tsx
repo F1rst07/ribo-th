@@ -106,7 +106,7 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
     };
 
     void poll();
-    const timer = setInterval(poll, 450);
+    const timer = setInterval(poll, 250);
     return () => {
       cancelled = true;
       clearInterval(timer);
@@ -169,7 +169,7 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
               </div>
               <div className={styles.usValueRow}>
                 <strong className={styles.usValue}>
-                  {val === null ? (isLive ? "> 100 cm" : "-- cm") : `${val.toFixed(1)} cm`}
+                  {val === null ? (isLive ? "> 150 cm" : "-- cm") : `${val.toFixed(1)} cm`}
                 </strong>
                 <span className={styles.usLimit}>
                   {lang === "th" ? `หลบ < ${spec.limitCm}` : `< ${spec.limitCm} cm`}
