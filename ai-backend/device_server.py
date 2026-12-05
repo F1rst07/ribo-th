@@ -44,6 +44,7 @@ _mcu_sock: socket.socket | None = None
 _gps_lock = threading.Lock()
 _latest_gps: dict | None = None
 _latest_gps_diag: dict | None = None
+_latest_ultrasonic: dict | None = None
 _GPS_FIX_PATH = Path(
     os.environ.get("RIBO_GPS_FIX_PATH") or f"/tmp/ribo-gps-{os.getuid()}.json"
 )
@@ -81,6 +82,40 @@ def _record_gps_line(raw_line: str) -> None:
         pass
 
 
+def _parse_us_val(raw: str | None) -> float | None:
+    if not raw:
+        return None
+    try:
+        val = float(raw)
+    except ValueError:
+        return None
+    return None if val < 0 else round(val, 1)
+
+
+def _record_ultrasonic_line(raw_line: str) -> None:
+    global _latest_ultrasonic
+    parts = {}
+    for item in raw_line.strip().split(" "):
+        if "=" in item:
+            k, v = item.split("=", 1)
+            parts[k] = v
+    if not any(k in parts for k in ("fl", "sl", "fr", "sr", "rl", "rr")):
+        return
+    reading = {
+        "fl": _parse_us_val(parts.get("fl")),
+        "sl": _parse_us_val(parts.get("sl")),
+        "fr": _parse_us_val(parts.get("fr")),
+        "sr": _parse_us_val(parts.get("sr")),
+        "rl": _parse_us_val(parts.get("rl")),
+        "rr": _parse_us_val(parts.get("rr")),
+        "auto": parts.get("auto") == "1",
+        "avoiding": parts.get("avoid") == "1",
+        "observedAt": int(time.time() * 1000),
+    }
+    with _gps_lock:
+        _latest_ultrasonic = reading
+
+
 def _record_gps_diag_line(raw_line: str) -> None:
     global _latest_gps_diag
     line = raw_line.strip()
@@ -102,6 +137,8 @@ def _record_gps_diag_line(raw_line: str) -> None:
     }
     with _gps_lock:
         _latest_gps_diag = diag
+    if any(k in parts for k in ("fl", "sl", "fr", "sr", "rl", "rr")):
+        _record_ultrasonic_line(raw_line)
 
 
 def _consume_mcu_lines(buf: bytes) -> None:
@@ -113,6 +150,8 @@ def _consume_mcu_lines(buf: bytes) -> None:
             _record_gps_line(line)
         elif line.startswith("GPS_DIAG"):
             _record_gps_diag_line(line)
+        elif line.startswith("US_DIST"):
+            _record_ultrasonic_line(line)
 
 
 def _gps_monitor_loop() -> None:
@@ -266,6 +305,15 @@ class Handler(BaseHTTPRequestHandler):
             return {"status": "stale", "position": None, "hardware": diag}
         return {"status": "live", "position": fix, "hardware": diag}
 
+    def ultrasonic_status(self):
+        with _gps_lock:
+            data = dict(_latest_ultrasonic) if _latest_ultrasonic else None
+        if not data:
+            return {"status": "waiting", "fl": None, "sl": None, "fr": None, "sr": None, "rl": None, "rr": None, "auto": False, "avoiding": False}
+        age_ms = int(time.time() * 1000) - data["observedAt"]
+        status = "stale" if age_ms > 3000 else "live"
+        return {"status": status, **data}
+
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in ("/health", "/api/health", "/api/status"):
@@ -274,7 +322,8 @@ class Handler(BaseHTTPRequestHandler):
                        "bridge": "unavailable", "control_ready": False,
                        "control_error": "MCU control is not configured or verified",
                        "camera": self.camera_status(),
-                       "gps": self.gps_status()}
+                       "gps": self.gps_status(),
+                       "ultrasonic": self.ultrasonic_status()}
             if Handler.latest is not None:
                 payload["last_detect_age_ms"] = round((time.monotonic() - Handler.latest_at) * 1000, 1)
             return self.json(200, payload)
@@ -282,6 +331,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(200, self.camera_status())
         if path == "/api/gps":
             return self.json(200, self.gps_status())
+        if path == "/api/ultrasonic":
+            return self.json(200, self.ultrasonic_status())
         if path in ("/camera/snapshot", "/api/snapshot"):
             with self.streamer.lock:
                 frame = self.streamer.current_jpeg if self.camera_status()["active"] else None

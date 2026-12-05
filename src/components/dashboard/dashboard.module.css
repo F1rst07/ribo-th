@@ -1974,3 +1974,128 @@ a.btnOpenBoard {
     animation: none !important;
   }
 }
+
+/* 6-Way Ultrasonic Distance Panel */
+.usPillActive {
+  color: #86efac;
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(74, 222, 128, 0.12);
+}
+
+.usPillWarn {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(239, 68, 68, 0.16);
+}
+
+.usGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.usCell {
+  background: #141b22;
+  border: 1px solid #2b3846;
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.usCellSafe {
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+.usCellWarn {
+  border-color: rgba(255, 204, 0, 0.45);
+  background: rgba(255, 204, 0, 0.05);
+}
+
+.usCellDanger {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.usCellTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.usLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e4ebf2;
+}
+
+.usPins {
+  font-size: 10px;
+  font-weight: 600;
+  color: #8ea0b2;
+  background: #1d2732;
+  border: 1px solid #2c3a48;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.usValueRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.usValue {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f3f7fa;
+  font-variant-numeric: tabular-nums;
+}
+
+.usCellSafe .usValue {
+  color: #86efac;
+}
+
+.usCellWarn .usValue {
+  color: #fde047;
+}
+
+.usCellDanger .usValue {
+  color: #fca5a5;
+}
+
+.usLimit {
+  font-size: 10px;
+  color: #8ea0b2;
+}
+
+.usBarTrack {
+  height: 4px;
+  width: 100%;
+  background: #232f3c;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.usBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: #64748b;
+  transition: width 0.2s ease;
+}
+
+.usCellSafe .usBarFill {
+  background: #4ade80;
+}
+
+.usCellWarn .usBarFill {
+  background: #ffcc00;
+}
+
+.usCellDanger .usBarFill {
+  background: #f87171;
+}

@@ -129,6 +129,7 @@ unsigned long postTurnDurationMs = POST_TURN_MS;
 unsigned long stageStartMs = 0;
 unsigned long stageDurationMs = 0;
 unsigned long lastUsPingMs = 0;
+unsigned long lastUsReportMs = 0;
 int pingOrderIdx = 0;
 
 float usDistCm[US_COUNT] = {-1.0f, -1.0f, -1.0f, -1.0f, -1.0f, -1.0f};
@@ -583,16 +584,16 @@ void startEscapeFromTrigger(unsigned long now, AvoidTrigger trigger) {
 }
 
 void updateAllUltrasonics(unsigned long now) {
-  // โหมด MANUAL หรือ E-STOP ห้ามใช้ ultrasonic และห้ามแทรกแซงมอเตอร์เด็ดขาด 100%
+  // อ่านค่าระยะวนทีละตัวเสมอเพื่อส่งแสดงผลบนหน้าเว็บ (เฉพาะการสั่งมอเตอร์หลบจะทำงานในโหมด AUTO เท่านั้น)
+  sampleNextUltrasonic(now);
+
+  // โหมด MANUAL หรือ E-STOP ห้ามแทรกแซงมอเตอร์เด็ดขาด 100%
   if (!autoMode || estop == 1) {
     if (avoidStage != AVOID_NONE) {
       resetUltrasonicState();
     }
     return;
   }
-
-  // อ่านเซ็นเซอร์วนทีละตัวแบบ non-blocking ตลอดเวลาในโหมด AUTO
-  sampleNextUltrasonic(now);
 
   // ช่วงพักนิ่งหลังหลบเสร็จ เพื่อให้เรือทรงตัวและถนอมหน้ารีเลย์ก่อนรับคำสั่งรอบถัดไป
   if (avoidStage == AVOID_SETTLE_HOLD) {
@@ -863,6 +864,25 @@ void updateAllUltrasonics(unsigned long now) {
   }
 }
 
+void sendUltrasonicReport() {
+  Monitor.print("US_DIST fl=");
+  Monitor.print(usDistCm[US_FL], 1);
+  Monitor.print(" sl=");
+  Monitor.print(usDistCm[US_SL], 1);
+  Monitor.print(" fr=");
+  Monitor.print(usDistCm[US_FR], 1);
+  Monitor.print(" sr=");
+  Monitor.print(usDistCm[US_SR], 1);
+  Monitor.print(" rl=");
+  Monitor.print(usDistCm[US_RL], 1);
+  Monitor.print(" rr=");
+  Monitor.print(usDistCm[US_RR], 1);
+  Monitor.print(" auto=");
+  Monitor.print(autoMode ? "1" : "0");
+  Monitor.print(" avoid=");
+  Monitor.println((autoMode && avoidStage != AVOID_NONE) ? "1" : "0");
+}
+
 void sendGpsDiagnostic() {
   Monitor.print("GPS_DIAG bytes=");
   Monitor.print(gpsByteCount);
@@ -1070,6 +1090,10 @@ void loop() {
     }
     unsigned long now = millis();
     updateAllUltrasonics(now);
+    if (now - lastUsReportMs >= 250) {
+      lastUsReportMs = now;
+      sendUltrasonicReport();
+    }
     if (now - lastGpsReportMs >= 1000) {
       lastGpsReportMs = now;
       if (hasGpsFix) {

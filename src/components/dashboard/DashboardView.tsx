@@ -10,6 +10,7 @@ import { ConnectionStatus } from "./ConnectionStatus";
 import { CameraMonitor } from "./CameraMonitor";
 import { DetectionDetails } from "./DetectionDetails";
 import { GpsMap } from "./GpsMap";
+import { UltrasonicPanel } from "./UltrasonicPanel";
 import { demoGpsCenter } from "@/lib/gpsTelemetry";
 import { ActivityLog, LogEntry, ClearLogOptions } from "./ActivityLog";
 import { OperationMode, OperationModeType } from "./OperationMode";
@@ -1624,6 +1625,15 @@ export const DashboardView: React.FC<{
                   lang={lang}
                   enableTrashModel={enableTrashModel}
                   enableOilModel={enableOilModel}
+                />
+              </div>
+              <div className={styles.areaUltrasonic}>
+                <UltrasonicPanel
+                  boardIp={boardIp}
+                  isConnected={isConnected}
+                  isDemoMode={isDemoMode}
+                  mode={mode}
+                  lang={lang}
                 />
               </div>
             </div>
