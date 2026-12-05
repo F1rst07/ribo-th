@@ -110,6 +110,8 @@ def _record_ultrasonic_line(raw_line: str) -> None:
         "rr": _parse_us_val(parts.get("rr")),
         "auto": parts.get("auto") == "1",
         "avoiding": parts.get("avoid") == "1",
+        "plan": int(parts["plan"]) if parts.get("plan", "").lstrip("-").isdigit() else None,
+        "dir": int(parts["dir"]) if parts.get("dir", "").lstrip("-").isdigit() else 0,
         "observedAt": int(time.time() * 1000),
     }
     with _gps_lock:

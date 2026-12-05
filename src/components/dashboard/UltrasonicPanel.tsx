@@ -17,6 +17,8 @@ export interface UltrasonicTelemetry {
   rr: number | null;
   auto?: boolean;
   avoiding?: boolean;
+  plan?: number | null;
+  dir?: number;
   observedAt?: number;
 }
 
@@ -58,6 +60,29 @@ const DEMO_READINGS: UltrasonicTelemetry = {
   avoiding: false,
 };
 
+function describeAvoidPlan(plan: number | null | undefined, dir: number | undefined, lang: Language): string {
+  switch (plan) {
+    case 0:
+      return lang === "th" ? "เดินหน้าเลี้ยวซ้าย" : "curve forward left";
+    case 1:
+      return lang === "th" ? "เดินหน้าเลี้ยวขวา" : "curve forward right";
+    case 2:
+      if (dir && dir < 0) return lang === "th" ? "เดินหน้าตรงแล้วเบนซ้าย" : "forward then turn left";
+      if (dir && dir > 0) return lang === "th" ? "เดินหน้าตรงแล้วเบนขวา" : "forward then turn right";
+      return lang === "th" ? "เดินหน้าตรงถอนตัว" : "drive straight out";
+    case 3:
+      return lang === "th" ? "หมุนซ้ายหลบ" : "spin left";
+    case 4:
+      return lang === "th" ? "หมุนขวาหลบ" : "spin right";
+    case 5:
+      if (dir && dir < 0) return lang === "th" ? "ถอยหลังไปทางซ้าย" : "reverse and turn left";
+      if (dir && dir > 0) return lang === "th" ? "ถอยหลังไปทางขวา" : "reverse and turn right";
+      return lang === "th" ? "ถอยหลังตั้งหลัก" : "reverse to clear";
+    default:
+      return lang === "th" ? "หลบอัตโนมัติ" : "auto avoid";
+  }
+}
+
 function getTone(value: number | null, limitCm: number): "danger" | "warn" | "safe" | "clear" {
   if (value === null) return "clear";
   if (value < limitCm) return "danger";
@@ -92,11 +117,11 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
         "INFO",
         lang === "th"
           ? mode === "auto"
-            ? "อัลตราโซนิก 6 ตัว : เปิดระบบหลบสิ่งกีดขวางอัตโนมัติ (หน้า <18, ข้าง <22, หลัง <15 cm)"
-            : "อัลตราโซนิก 6 ตัว : โหมดบังคับมือ — แสดงระยะอย่างเดียว (ไม่แทรกแซงมอเตอร์)"
+            ? "อัลตราโซนิก 6 ตัว : เปิดระบบหลบสิ่งกีดขวางอัตโนมัติ"
+            : "อัลตราโซนิก 6 ตัว : โหมดบังคับมือ ปิดระบบหลบสิ่งกีดขวางอัตโนมัติ"
           : mode === "auto"
             ? "Ultrasonic 6-way : Autonomous obstacle avoidance enabled"
-            : "Ultrasonic 6-way : Manual mode — distance monitor only"
+            : "Ultrasonic 6-way : Manual mode — obstacle avoidance disabled"
       );
     }
   }, [isConnected, mode, lang, onLog]);
@@ -125,11 +150,12 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
       const nearest = nearSensors
         .map((s) => `${lang === "th" ? s.labelTh : s.labelEn} ${(telemetry[s.key] as number).toFixed(1)} cm`)
         .join(", ");
+      const actionDesc = describeAvoidPlan(telemetry.plan, telemetry.dir, lang);
       onLog?.(
         "WARN",
         lang === "th"
-          ? `[ULTRASONIC] พบสิ่งกีดขวาง${nearest ? ` (${nearest})` : ""} → กำลังหลบอัตโนมัติ`
-          : `[ULTRASONIC] Obstacle detected${nearest ? ` (${nearest})` : ""} → Avoiding`
+          ? `[ULTRASONIC] พบสิ่งกีดขวาง${nearest ? ` (${nearest})` : ""} → กำลังหลบอัตโนมัติ(${actionDesc})`
+          : `[ULTRASONIC] Obstacle detected${nearest ? ` (${nearest})` : ""} → Avoiding (${actionDesc})`
       );
     } else if (!avoidingNow && prevAvoidRef.current) {
       prevAvoidRef.current = false;

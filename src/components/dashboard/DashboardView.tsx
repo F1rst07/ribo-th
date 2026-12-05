@@ -1432,8 +1432,8 @@ export const DashboardView: React.FC<{
       appendLog(
         "SUCCESS",
         lang === "th"
-          ? "↻ ปลดล็อกระบบฉุกเฉิน — พร้อมรับคำสั่งใหม่"
-          : "↻ Emergency Stop reset — Ready for commands"
+          ? "↻ ปลดล็อกระบบฉุกเฉิน แล้ว"
+          : "↻ Emergency Stop reset"
       );
     }
   };

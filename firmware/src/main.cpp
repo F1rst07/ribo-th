@@ -921,7 +921,11 @@ void sendUltrasonicReport() {
   Monitor.print(" auto=");
   Monitor.print(autoMode ? "1" : "0");
   Monitor.print(" avoid=");
-  Monitor.println((autoMode && avoidStage != AVOID_NONE) ? "1" : "0");
+  Monitor.print((autoMode && avoidStage != AVOID_NONE) ? "1" : "0");
+  Monitor.print(" plan=");
+  Monitor.print((int)escapePlan);
+  Monitor.print(" dir=");
+  Monitor.println(postTurnDir);
 }
 
 void sendGpsDiagnostic() {
