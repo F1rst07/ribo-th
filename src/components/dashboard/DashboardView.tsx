@@ -1627,16 +1627,6 @@ export const DashboardView: React.FC<{
                   enableOilModel={enableOilModel}
                 />
               </div>
-              <div className={styles.areaUltrasonic}>
-                <UltrasonicPanel
-                  boardIp={boardIp}
-                  isConnected={isConnected}
-                  isDemoMode={isDemoMode}
-                  mode={mode}
-                  lang={lang}
-                  onLog={appendLog}
-                />
-              </div>
             </div>
           ) : null}
 
@@ -1681,6 +1671,17 @@ export const DashboardView: React.FC<{
                   onSetOil={handleSetOil}
                   onSetArm={handleSetArm}
                   t={t}
+                />
+              </div>
+
+              <div className={styles.areaUltrasonic}>
+                <UltrasonicPanel
+                  boardIp={boardIp}
+                  isConnected={isConnected}
+                  isDemoMode={isDemoMode}
+                  mode={mode}
+                  lang={lang}
+                  onLog={appendLog}
                 />
               </div>
 

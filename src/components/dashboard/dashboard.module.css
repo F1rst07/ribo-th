@@ -214,6 +214,7 @@
 .areaDetails,
 .areaMode,
 .areaOil,
+.areaUltrasonic,
 .areaLog {
   width: 100%;
   min-width: 0;
@@ -2098,4 +2099,22 @@ a.btnOpenBoard {
 
 .usCellDanger .usBarFill {
   background: #f87171;
+}
+
+@media (max-width: 600px) {
+  .usGrid {
+    gap: 6px;
+  }
+  .usCell {
+    padding: 8px 9px;
+  }
+  .usValue {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .usGrid {
+    grid-template-columns: 1fr;
+  }
 }
