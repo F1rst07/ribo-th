@@ -244,9 +244,8 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
           <span>{lang === "th" ? "ระยะอัลตราโซนิก 6 ทิศทาง" : "6-Way Ultrasonic Distance"}</span>
         </h2>
         <span
-          className={`${styles.pill} ${
-            isAvoiding ? styles.usPillWarn : mode === "auto" && isLive ? styles.usPillActive : ""
-          }`}
+          className={`${styles.pill} ${isAvoiding ? styles.usPillWarn : mode === "auto" && isLive ? styles.usPillActive : ""
+            }`}
         >
           {statusText}
         </span>
@@ -261,15 +260,14 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
           return (
             <div
               key={spec.key}
-              className={`${styles.usCell} ${
-                tone === "danger"
-                  ? styles.usCellDanger
-                  : tone === "warn"
-                    ? styles.usCellWarn
-                    : tone === "safe"
-                      ? styles.usCellSafe
-                      : ""
-              }`}
+              className={`${styles.usCell} ${tone === "danger"
+                ? styles.usCellDanger
+                : tone === "warn"
+                  ? styles.usCellWarn
+                  : tone === "safe"
+                    ? styles.usCellSafe
+                    : ""
+                }`}
             >
               <div className={styles.usCellTop}>
                 <span className={styles.usLabel}>{lang === "th" ? spec.labelTh : spec.labelEn}</span>
