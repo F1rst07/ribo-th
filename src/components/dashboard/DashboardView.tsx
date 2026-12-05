@@ -1634,6 +1634,7 @@ export const DashboardView: React.FC<{
                   isDemoMode={isDemoMode}
                   mode={mode}
                   lang={lang}
+                  onLog={appendLog}
                 />
               </div>
             </div>

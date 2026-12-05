@@ -26,6 +26,7 @@ interface UltrasonicPanelProps {
   isDemoMode: boolean;
   mode: OperationModeType;
   lang: Language;
+  onLog?: (type: "INFO" | "WARN" | "CMD" | "SUCCESS" | "ERROR", message: string) => void;
 }
 
 interface SensorSpec {
@@ -70,9 +71,90 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
   isDemoMode,
   mode,
   lang,
+  onLog,
 }) => {
   const [telemetry, setTelemetry] = useState<UltrasonicTelemetry | null>(null);
   const inFlightRef = useRef(false);
+  const hasLoggedReadyRef = useRef(false);
+  const prevAvoidRef = useRef(false);
+  const lastManualWarnAtRef = useRef(0);
+  const prevModeRef = useRef<OperationModeType>(mode);
+
+  useEffect(() => {
+    if (!isConnected) {
+      hasLoggedReadyRef.current = false;
+      prevAvoidRef.current = false;
+      return;
+    }
+    if (prevModeRef.current !== mode) {
+      prevModeRef.current = mode;
+      onLog?.(
+        "INFO",
+        lang === "th"
+          ? mode === "auto"
+            ? "อัลตราโซนิก 6 ตัว : เปิดระบบหลบสิ่งกีดขวางอัตโนมัติ (หน้า <18, ข้าง <22, หลัง <15 cm)"
+            : "อัลตราโซนิก 6 ตัว : โหมดบังคับมือ — แสดงระยะอย่างเดียว (ไม่แทรกแซงมอเตอร์)"
+          : mode === "auto"
+            ? "Ultrasonic 6-way : Autonomous obstacle avoidance enabled"
+            : "Ultrasonic 6-way : Manual mode — distance monitor only"
+      );
+    }
+  }, [isConnected, mode, lang, onLog]);
+
+  useEffect(() => {
+    if (!isConnected || !telemetry || telemetry.status !== "live") return;
+
+    if (!hasLoggedReadyRef.current) {
+      hasLoggedReadyRef.current = true;
+      onLog?.(
+        "INFO",
+        lang === "th"
+          ? `รับค่าระยะอัลตราโซนิก 6 ทิศทางแล้ว (${mode === "auto" ? "โหมดอัตโนมัติ : พร้อมหลบ" : "โหมดบังคับมือ : ดูระยะอย่างเดียว"})`
+          : `Ultrasonic telemetry active (${mode === "auto" ? "AUTO avoidance ready" : "MANUAL monitor only"})`
+      );
+    }
+
+    const nearSensors = SENSOR_SPECS.filter((s) => {
+      const v = telemetry[s.key];
+      return v !== null && v < s.limitCm;
+    });
+    const avoidingNow = Boolean(telemetry.avoiding && mode === "auto");
+
+    if (avoidingNow && !prevAvoidRef.current) {
+      prevAvoidRef.current = true;
+      const nearest = nearSensors
+        .map((s) => `${lang === "th" ? s.labelTh : s.labelEn} ${(telemetry[s.key] as number).toFixed(1)} cm`)
+        .join(", ");
+      onLog?.(
+        "WARN",
+        lang === "th"
+          ? `[ULTRASONIC] พบสิ่งกีดขวาง${nearest ? ` (${nearest})` : ""} → กำลังหลบอัตโนมัติ`
+          : `[ULTRASONIC] Obstacle detected${nearest ? ` (${nearest})` : ""} → Avoiding`
+      );
+    } else if (!avoidingNow && prevAvoidRef.current) {
+      prevAvoidRef.current = false;
+      onLog?.(
+        "SUCCESS",
+        lang === "th"
+          ? "[ULTRASONIC] หลบสิ่งกีดขวางพ้นระยะปลอดภัยแล้ว — หยุดรอรับคำสั่งต่อไป"
+          : "[ULTRASONIC] Obstacle cleared — Waiting for next command"
+      );
+    } else if (mode === "manual" && nearSensors.length > 0) {
+      const now = Date.now();
+      if (now - lastManualWarnAtRef.current >= 6000) {
+        lastManualWarnAtRef.current = now;
+        const nearest = nearSensors
+          .map((s) => `${lang === "th" ? s.labelTh : s.labelEn} ${(telemetry[s.key] as number).toFixed(1)} cm`)
+          .join(", ");
+        onLog?.(
+          "WARN",
+          lang === "th"
+            ? `[ULTRASONIC] วัตถุเข้าใกล้ระยะเตือน : ${nearest} (โหมดบังคับมือ)`
+            : `[ULTRASONIC] Proximity alert : ${nearest} (Manual mode)`
+        );
+      }
+    }
+  }, [isConnected, telemetry, mode, lang, onLog]);
 
   useEffect(() => {
     if (!isConnected) {
