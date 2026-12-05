@@ -222,19 +222,6 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
   }, [boardIp, isConnected, isDemoMode, mode]);
 
   const isLive = telemetry?.status === "live";
-  const isAvoiding = Boolean(telemetry?.avoiding && mode === "auto");
-
-  const statusText = isAvoiding
-    ? lang === "th"
-      ? "กำลังหลบสิ่งกีดขวาง"
-      : "AVOIDING"
-    : mode === "auto"
-      ? lang === "th"
-        ? "AUTO • ทำงานอัตโนมัติ"
-        : "AUTO • ACTIVE"
-      : lang === "th"
-        ? "MANUAL • ดูระยะอย่างเดียว"
-        : "MANUAL • MONITOR ONLY";
 
   return (
     <section className={styles.card} aria-label={lang === "th" ? "ระยะเซ็นเซอร์อัลตราโซนิก" : "Ultrasonic Sensors"}>
@@ -243,12 +230,6 @@ export const UltrasonicPanel: React.FC<UltrasonicPanelProps> = ({
           <Radio size={17} color="#ffcc00" />
           <span>{lang === "th" ? "ระยะอัลตราโซนิก 6 ทิศทาง" : "6-Way Ultrasonic Distance"}</span>
         </h2>
-        <span
-          className={`${styles.pill} ${isAvoiding ? styles.usPillWarn : mode === "auto" && isLive ? styles.usPillActive : ""
-            }`}
-        >
-          {statusText}
-        </span>
       </div>
 
       <div className={styles.usGrid}>
